@@ -1,0 +1,28 @@
+#!/bin/busybox sh
+set -eu
+bb=/bin/busybox
+$bb mount -t proc proc /proc
+$bb mount -t sysfs sysfs /sys
+$bb mount -t devtmpfs devtmpfs /dev
+for module in /modules/*.ko; do
+  [ -f "$module" ] && $bb insmod "$module"
+done
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  [ -b /dev/vda ] && break
+  $bb sleep 1
+done
+$bb mount -t ext4 -o ro /dev/vda /target
+for arg in $($bb cat /proc/cmdline); do
+  case "$arg" in proof=*) nonce=${arg#proof=};; esac
+done
+$bb chroot /target /bin/sh -ec '
+  if test -s /etc/lfs-release; then
+    cat /etc/lfs-release
+    getconf GNU_LIBC_VERSION
+  else
+    . /etc/os-release
+    echo "$PRETTY_NAME"
+    test -n "$ID"
+  fi'
+echo "LKB_BOOT_OK ${nonce:?}"
+$bb poweroff -f
