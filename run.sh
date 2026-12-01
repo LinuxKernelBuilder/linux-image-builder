@@ -24,9 +24,13 @@ dpkg-deb -x "$pkg" kernel
 cp -a kernel/boot merged/
 mkdir -p merged/lib/modules
 cp -a kernel/lib/modules/. merged/lib/modules/ 2>/dev/null || cp -a kernel/usr/lib/modules/. merged/lib/modules/
+modules=(merged/lib/modules/*)
+[[ ${#modules[@]} = 1 && -d ${modules[0]} ]]
+"$project/initramfs.sh" "$tmp/merged" "$(basename "${modules[0]}")" "$tmp/initrd.gz"
 size=$(du -sm merged | cut -f1)
 truncate -s "$((size * 2 + 256))M" "$stage"
 mkfs.ext4 -q -F -L lfs-root -d merged "$stage"
 e2fsck -fn "$stage"
 mv "$stage" "$image"
 cp kernel/boot/vmlinuz-* "$image.vmlinuz"
+cp "$tmp/initrd.gz" "$image.initrd.gz"
